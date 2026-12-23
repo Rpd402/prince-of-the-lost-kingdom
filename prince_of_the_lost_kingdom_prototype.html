@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Prince of the Lost Kingdom — Prototype</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:#fff;font-family:system-ui,Arial}
+#game{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:12px 14px auto;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 4px #000}
+#title{font-weight:800;letter-spacing:.06em;font-size:14px}#help{font-size:12px;opacity:.9;text-align:right}
+#msg{position:fixed;top:16%;left:50%;transform:translateX(-50%);font-weight:700;text-align:center;text-shadow:0 2px 5px #000;pointer-events:none}
+#controls{position:fixed;inset:auto 0 16px 0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+#stick{width:118px;height:118px;border:2px solid #ffffff88;border-radius:50%;background:#1118;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#ddd9;border:2px solid #fff;left:33px;top:33px}
+#buttons{display:grid;grid-template-columns:repeat(2,64px);gap:9px;pointer-events:auto}
+button{height:56px;border-radius:50%;border:1px solid #fff9;background:#171b22cc;color:white;font-weight:700;font-size:11px;touch-action:none}
+button:active{background:#a45b2dcc}
+#desktop{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);font-size:11px;color:#ffffffaa;pointer-events:none;white-space:nowrap}
+@media(hover:hover) and (pointer:fine){#controls{opacity:.45}#controls:hover{opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div><div id="title">PRINCE OF THE LOST KINGDOM</div><div>♥ <span id="health">100</span> &nbsp; ◉ <span id="coins">0</span></div></div><div id="help">WASD / Arrows: Move<br>Shift: Run · Space: Jump / Grab<br>E + Direction: Climb · J: Attack</div></div>
+<div id="msg">Reach the temple arch</div>
+<div id="controls"><div id="stick"><div id="nub"></div></div><div id="buttons"><button data-action="jump">JUMP<br>GRAB</button><button data-action="climb">CLIMB</button><button data-action="attack">ATTACK</button><button data-action="run">RUN</button></div></div>
+<div id="desktop">Prototype • Walk to the ledge, jump and hold toward the wall to grab it</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bb5c6); scene.fog=new THREE.Fog(0x9bb5c6,24,95);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,160);
+scene.add(new THREE.HemisphereLight(0xcfe5ff,0x66503b,2));
+const sun=new THREE.DirectionalLight(0xffe0b0,3); sun.position.set(-12,24,12); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const stone=mat(0x9a7954), edge=mat(0x6d5038), dark=mat(0x44352c), red=mat(0x8e2022), gold=mat(0xd7a43a), bladeMat=mat(0x9da8ad,.28);
+function box(x,y,z,sx,sy,sz,m,cast=true){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o}
+function platform(x,z,w,d,y=0){box(x,y-.35,z,w,.7,d,stone);for(let i=-Math.floor(w/2);i<Math.floor(w/2);i+=2)box(x+i+.5,y+.03,z-d/2+.15,1,.09,.3,edge,false)}
+// Floating fort platforms and temple approach
+platform(0,0,12,12,0); platform(0,-12,7,5,1.2); platform(0,-22,8,6,2.2); platform(0,-34,12,9,2.2);
+platform(-8,-6,4,5,.5); platform(8,-17,4,5,1.6);
+for(let z=-3;z>-37;z-=6){box(-6,3,z,1,6,1,stone);box(6,3,z,1,6,1,stone)}
+// Temple walls, pillars, arch
+for(let x of [-5.2,5.2]){box(x,4,-36,1,8,1,stone);box(x,8,-36,2,0.6,2,edge)}
+box(0,8,-40,11,1,1,stone);box(-3.8,4,-40,1,8,1,stone);box(3.8,4,-40,1,8,1,stone);
+for(let x of [-4.8,4.8]){let p=box(x,2,-23,1.1,4,1.1,edge);box(x,4.1,-23,1.7,.35,1.7,gold)}
+// banners
+for(let x of [-4.8,4.8]){box(x,5,-32,.12,3,.12,gold,false);let b=box(x,3.8,-32,1.1,1.8,.08,red,false)}
+// rotating blade hazard on the right side of the path
+const pivot=new THREE.Group();pivot.position.set(2.8,2.8,-18);scene.add(pivot);
+const blade=new THREE.Mesh(new THREE.BoxGeometry(3.2,.18,.35),bladeMat);blade.castShadow=true;pivot.add(blade);
+const hub=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,.5,16),gold);hub.rotation.x=Math.PI/2;pivot.add(hub);
+// gear decoration
+const gear=new THREE.Mesh(new THREE.TorusGeometry(1.05,.18,8,12),gold);gear.position.set(-4,3,-29);gear.rotation.y=Math.PI/2;scene.add(gear);
+// player
+const hero=new THREE.Group();scene.add(hero);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.95,5,10),mat(0xd7c5a1));body.position.y=1.15;body.castShadow=true;hero.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),mat(0x9a6748));head.position.y=1.95;hero.add(head);
+const sash=new THREE.Mesh(new THREE.BoxGeometry(.16,1.2,.08),red);sash.position.set(-.28,1.05,-.2);sash.rotation.z=-.25;hero.add(sash);
+const leg1=box(0,0,0,.22,.7,.25,dark);leg1.position.set(-.18,.4,0);hero.add(leg1);
+const leg2=box(0,0,0,.22,.7,.25,dark);leg2.position.set(.18,.4,0);hero.add(leg2);
+hero.position.set(0,0,3);
+let vy=0,ground=true,grab=false,climbing=false,health=100,coins=0,attackTime=0;
+const keys={};let stick={x:0,y:0},runTouch=false;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();jump()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+function jump(){if(grab){grab=false;climbing=false;vy=5.5;return}if(ground){vy=7.2;ground=false}}
+function climb(){if(grab){climbing=!climbing;return}climbing=true}
+function attack(){attackTime=.25}
+document.querySelectorAll('button').forEach(b=>{
+ const a=b.dataset.action;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();if(a==='jump')jump();if(a==='climb')climb();if(a==='attack')attack();if(a==='run')runTouch=true});
+ b.addEventListener('pointerup',()=>{if(a==='run')runTouch=false});
+ b.addEventListener('pointerleave',()=>{if(a==='run')runTouch=false});
+});
+const stickEl=document.querySelector('#stick'),nub=document.querySelector('#nub');let stickId=null;
+stickEl.addEventListener('pointerdown',e=>{stickId=e.pointerId;stickEl.setPointerCapture(stickId);moveStick(e)});
+stickEl.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});
+function moveStick(e){const r=stickEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(42,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);stick.x=Math.cos(a)*len/42;stick.y=Math.sin(a)*len/42;nub.style.transform=`translate(${stick.x*34}px,${stick.y*34}px)`}
+function endStick(e){if(e.pointerId===stickId){stickId=null;stick={x:0,y:0};nub.style.transform=''}}
+stickEl.addEventListener('pointerup',endStick);stickEl.addEventListener('pointercancel',endStick);
+const clock=new THREE.Clock();
+function update(dt){
+ let f=(keys.KeyW||keys.ArrowUp?-1:0)+(keys.KeyS||keys.ArrowDown?1:0)+stick.y;
+ let s=(keys.KeyD||keys.ArrowRight?1:0)+(keys.KeyA||keys.ArrowLeft?-1:0)+stick.x;
+ const running=keys.ShiftLeft||runTouch;const speed=running?7:3.8;
+ if(keys.Space){} if(keys.KeyE)climbing=true; else if(!grab)climbing=false;
+ if(keys.KeyJ)attack();
+ if(grab&&climbing){hero.position.y+=(-f)*3*dt;hero.position.x+=s*2.5*dt;vy=0}
+ else {hero.position.x+=s*speed*dt;hero.position.z+=f*speed*dt;vy-=17*dt;hero.position.y+=vy*dt}
+ // platform collision
+ let on=false;const plats=[[-0,0,12,12,0],[0,-12,7,5,1.2],[0,-22,8,6,2.2],[0,-34,12,9,2.2],[-8,-6,4,5,.5],[8,-17,4,5,1.6]];
+ for(const [x,z,w,d,y] of plats){if(Math.abs(hero.position.x-x)<w/2-.25&&Math.abs(hero.position.z-z)<d/2-.25&&hero.position.y<=y&&hero.position.y>=y-.6){hero.position.y=y;vy=0;ground=true;on=true}}
+ if(!on)ground=false;
+ // automatic ledge grab: jump near the front edge of a platform
+ if(!ground&&!grab&&vy<1&&hero.position.y>1&&hero.position.z<-7&&hero.position.z>-11&&Math.abs(hero.position.x)<3.3&&hero.position.y<3.3&&hero.position.y>1){grab=true;vy=0;hero.position.y=1.05;document.querySelector('#msg').textContent='Grabbed! Press CLIMB and move forward'}
+ if(grab&&hero.position.z<-11.2){grab=false;climbing=false}
+ hero.position.x=THREE.MathUtils.clamp(hero.position.x,-10,10);
+ if(hero.position.y < -10){hero.position.set(0,0,3);vy=0;health=Math.max(0,health-10);document.querySelector('#health').textContent=health;document.querySelector('#msg').textContent='You fell — try again'}
+ if(hero.position.z < -39){document.querySelector('#msg').textContent='Temple reached! Prototype complete';}
+ if(Math.abs(s)+Math.abs(f)>.1){hero.rotation.y=Math.atan2(s,-f);leg1.rotation.x=Math.sin(performance.now()*.012)*.45;leg2.rotation.x=-leg1.rotation.x}else{leg1.rotation.x=leg2.rotation.x=0}
+ pivot.rotation.z+=dt*1.4;gear.rotation.z+=dt*.5;
+ attackTime=Math.max(0,attackTime-dt);
+ camera.position.lerp(new THREE.Vector3(hero.position.x,hero.position.y+5.5,hero.position.z+10),1-Math.pow(.001,dt));
+ camera.lookAt(hero.position.x,hero.position.y+1,hero.position.z-5);
+}
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}
+loop();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
